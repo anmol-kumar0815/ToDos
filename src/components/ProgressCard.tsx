@@ -1,5 +1,6 @@
 import { Check, Heart } from 'lucide-react'
 import { useState } from 'react'
+import { useTweenedNumber } from '../hooks/useTweenedNumber'
 import { YOU_AND_PARTNER, type People } from '../lib/people'
 import type { Completion } from '../lib/stats'
 import { Card } from './ui'
@@ -10,9 +11,24 @@ const PARTNER = '#eb6834'
 const RADIUS = 52
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
-function PersonRing({ label, color, c }: { label: string; color: string; c: Completion }) {
-  const percent = c.percent ?? 0
-  const complete = c.percent === 100
+/**
+ * One person's ring, bar and count. When the numbers change, the ring, the percentage and the bar
+ * glide together from the old value to the new one over `fillMs`.
+ */
+export function PersonRing({
+  label,
+  color,
+  c,
+  fillMs = 700,
+}: {
+  label: string
+  color: string
+  c: Completion
+  fillMs?: number
+}) {
+  const percent = useTweenedNumber(c.percent ?? 0, fillMs)
+  // Complete once the ring has actually closed, so the halo lands as it closes.
+  const complete = c.percent === 100 && Math.round(percent) === 100
   // A halo the moment the ring closes (not when the page opens on an already-finished day).
   const [wasComplete, setWasComplete] = useState(complete)
   const [halo, setHalo] = useState(0)
@@ -27,7 +43,7 @@ function PersonRing({ label, color, c }: { label: string; color: string; c: Comp
         aria-label={`${label} completion`}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(percent)}
+        aria-valuenow={Math.round(c.percent ?? 0)}
         className="relative size-32 shrink-0"
       >
         {halo > 0 && (
@@ -55,7 +71,6 @@ function PersonRing({ label, color, c }: { label: string; color: string; c: Comp
             strokeLinecap="round"
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={CIRCUMFERENCE * (1 - percent / 100)}
-            className="transition-[stroke-dashoffset] duration-700 ease-out"
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -70,7 +85,7 @@ function PersonRing({ label, color, c }: { label: string; color: string; c: Comp
             </span>
           ) : (
             <>
-              <span className="text-3xl font-bold tabular-nums">{Math.round(c.percent)}%</span>
+              <span className="text-3xl font-bold tabular-nums">{Math.round(percent)}%</span>
               <span className="text-[11px] text-slate-500">complete</span>
             </>
           )}
@@ -82,10 +97,7 @@ function PersonRing({ label, color, c }: { label: string; color: string; c: Comp
           <span className="truncate">{label}</span>
         </p>
         <div className="h-2 overflow-hidden rounded-full bg-slate-200/70">
-          <div
-            className="h-full rounded-full transition-[width] duration-700 ease-out"
-            style={{ width: `${c.percent ?? 0}%`, background: color }}
-          />
+          <div className="h-full rounded-full" style={{ width: `${percent}%`, background: color }} />
         </div>
         <p className="mt-1.5 text-center text-xs text-slate-500 tabular-nums">
           {c.percent === null ? 'No tasks yet' : `${c.done}/${c.total} tasks`}

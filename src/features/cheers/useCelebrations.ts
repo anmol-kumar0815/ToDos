@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useCheers } from '../../components/cheers/cheerContext'
 import { confetti } from '../../components/cheers/confetti'
 import type { DayTask } from '../../lib/carryover'
+import { formatMonthDay } from '../../lib/dates'
 import {
   completionCheers,
   partnerCheer,
@@ -46,6 +47,8 @@ type Args = {
 }
 
 const ROLL_WINDOW = 10 * 60_000
+/** Your ring's color, as on the progress card. */
+const YOU = '#2a78d6'
 
 /** How a message refers to the other person mid-sentence. */
 export function partnerNameFor(people: People): string {
@@ -58,7 +61,7 @@ export function partnerNameFor(people: People): string {
  * a day was opened are never announced; only ones that happen while you're looking.
  */
 export function useCelebrations(a: Args) {
-  const { cheer } = useCheers()
+  const { cheer, celebrate } = useCheers()
   const scope = `${a.coupleId}:${a.userId}`
   const partnerName = partnerNameFor(a.people)
   const partnerInitial = a.people.partner.charAt(0).toUpperCase() || 'P'
@@ -121,10 +124,22 @@ export function useCelebrations(a: Args) {
       }
     }
 
-    for (const c of completionCheers(ctx, scope)) {
-      cheer({ text: c.text, tone: c.tone, chips: c.chips, avatar: { kind: c.tone === 'big' ? 'party' : 'app' } })
-      if (c.confetti) confetti('big')
-    }
+    const cheers = completionCheers(ctx, scope)
+    celebrate({
+      progress: {
+        label: a.date === a.today ? a.people.mine : `${a.people.mine} · ${formatMonthDay(a.date)}`,
+        color: YOU,
+        from: before,
+        to: after,
+      },
+      messages: cheers.map((c) => ({
+        text: c.text,
+        tone: c.tone,
+        chips: c.chips,
+        avatar: { kind: c.tone === 'big' ? 'party' : 'app' },
+      })),
+      confetti: cheers.some((c) => c.confetti),
+    })
   }
 
   // ─── The other person ticks something off ───────────────────────────────────────────────

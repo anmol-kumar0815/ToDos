@@ -17,6 +17,40 @@
   --animate-toast-fade: toast-fade 1.5s ease-in-out both;
   --animate-typing: typing 1s ease-in-out infinite;
   --animate-nudge: nudge 2s ease-in-out infinite;
+  /* The moment after a tick; keep the leaving ones in step with MOMENT_LEAVE_MS in CheerProvider. */
+  --animate-overlay-in: overlay-in 0.4s ease-out both;
+  --animate-overlay-out: overlay-out 1s ease-in-out both;
+  --animate-moment-out: moment-out 1s ease-in-out both;
+  --animate-moment-fade: toast-fade 1s ease-in-out both;
+  --animate-countdown: countdown 5s linear both;
+
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes overlay-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes moment-out {
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+
+  @keyframes countdown {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
 
   @keyframes burst {
     0% {
