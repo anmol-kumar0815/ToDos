@@ -54,3 +54,18 @@ export async function getSpaceTasks(spaceId: string): Promise<AdminTask[]> {
   if (error) throw error
   return data as AdminTask[]
 }
+
+/** A space the admin isn't a member of, which they can open read-only. */
+export type OtherSpace = {
+  id: string
+  name: string
+  timezone: string
+  /** In the order they joined; never empty. */
+  members: { user_id: string; email: string }[]
+}
+
+export async function getOtherSpaces(): Promise<OtherSpace[]> {
+  const { data, error } = await supabase.rpc('admin_other_spaces')
+  if (error) throw error
+  return data as OtherSpace[]
+}
