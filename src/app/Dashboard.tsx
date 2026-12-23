@@ -39,9 +39,11 @@ type Props = {
   onAdded: (spaceId: string) => void | Promise<void>
   /** Re-fetches the spaces, e.g. to see whether the partner has joined. */
   onRefresh: () => void
+  /** Re-fetches the spaces after one was deleted; resolves once the list is fresh. */
+  onDeleted: () => Promise<void>
 }
 
-export function Dashboard({ userId, workspaces, workspace, onSelect, onAdded, onRefresh }: Props) {
+export function Dashboard({ userId, workspaces, workspace, onSelect, onAdded, onRefresh, onDeleted }: Props) {
   const { couple, members } = workspace
   const [tab, setTab] = useState<TabId>('today')
   const [view, setView] = useState<View>('tabs')
@@ -185,6 +187,11 @@ export function Dashboard({ userId, workspaces, workspace, onSelect, onAdded, on
             workspace={workspace}
             onSelect={selectSpace}
             onAdded={onAdded}
+            onDeleted={async () => {
+              // The app falls back to another space (or to create/join when none are left).
+              await onDeleted()
+              setView('tabs')
+            }}
             onBack={() => setView('tabs')}
           />
         ) : tab === 'today' ? (
