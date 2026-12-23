@@ -44,6 +44,12 @@ export async function createCouple(name: string): Promise<string> {
   return data as string
 }
 
+/** Permanently deletes a space the user is in, with every task in it (both people's). */
+export async function deleteCouple(coupleId: string) {
+  const { error } = await supabase.rpc('delete_couple', { p_couple_id: coupleId })
+  if (error) throw error
+}
+
 /** Joins a space by invite code and returns its id. */
 export async function joinCouple(code: string): Promise<string> {
   const { data, error } = await supabase.rpc('join_couple', { p_code: code })

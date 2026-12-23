@@ -39,7 +39,7 @@ The lines live in `src/lib/cheers/lines.ts`; the rules for which one fits live i
 
 ## First use
 
-Sign up, then choose **Create space** and share the invite code privately. Your partner signs up and chooses **Join space**. You can belong to several spaces (create or join more from the **Your space** page and switch from the header). A space holds at most two people, and each person can edit or delete only their own tasks (enforced by RLS, not just the UI). Treat the invite code like a password.
+Sign up, then choose **Create space** and share the invite code privately. Your partner signs up and chooses **Join space**. You can belong to several spaces (create or join more from the **Your space** page and switch from the header). A space holds at most two people, and each person can edit or delete only their own tasks (enforced by RLS, not just the UI). Treat the invite code like a password. Either member can delete a space from the **Your space** page (after typing its name); that removes it for both people, with every task in it, and can't be undone (needs `20261224000000_delete_space.sql`).
 
 ## Scripts
 

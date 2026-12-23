@@ -42,6 +42,7 @@ function Authenticated({ userId }: { userId: string }) {
       onSelect={selectSpace}
       onAdded={spaceAdded}
       onRefresh={() => void reload()}
+      onDeleted={reload}
     />
   )
 }

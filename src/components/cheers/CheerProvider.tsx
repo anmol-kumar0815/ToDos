@@ -5,24 +5,30 @@ import { CheerContext, type CheerAction, type CheerAvatar, type CheerInput } fro
 
 const PARTNER = '#eb6834'
 const MAX_VISIBLE = 3
+/** How long a message stays up before it starts to fade, counted from when it appears. */
+const SHOW_MS = 6000
+/** How long each way of leaving takes; keep in step with toast-fade / toast-out in index.css. */
+const LEAVE_MS = { slow: 1500, fast: 220 }
 
-type Toast = CheerInput & { id: number; leaving: boolean; sent: string | null }
+type Leaving = keyof typeof LEAVE_MS
+type Toast = CheerInput & { id: number; leaving: Leaving | null; sent: string | null }
 
 /** Shows cheer messages as chat bubbles at the bottom of the screen. */
 export function CheerProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const nextId = useRef(1)
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t)))
-    window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 220)
+  /** Slow fade when it times out; quick when closed with ✕. */
+  const dismiss = useCallback((id: number, how: Leaving = 'fast') => {
+    setToasts((list) => list.map((t) => (t.id === id && !t.leaving ? { ...t, leaving: how } : t)))
+    window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), LEAVE_MS[how])
   }, [])
 
   const cheer = useCallback((input: CheerInput) => {
     const id = nextId.current++
     setToasts((list) => [
       ...list.filter((t) => !t.leaving).slice(-(MAX_VISIBLE - 1)),
-      { ...input, id, leaving: false, sent: null },
+      { ...input, id, leaving: null, sent: null },
     ])
   }, [])
 
@@ -54,7 +60,7 @@ function Bubble({
   onSelect,
 }: {
   toast: Toast
-  onDismiss: (id: number) => void
+  onDismiss: (id: number, how?: Leaving) => void
   onSelect: (id: number, action: CheerAction) => void
 }) {
   const big = toast.tone === 'big'
@@ -68,12 +74,18 @@ function Bubble({
     return () => window.clearTimeout(id)
   }, [typing, big])
 
+  // Fades out SHOW_MS after it appears. Hovering pauses the countdown and leaving resumes it,
+  // with at least a moment left so it doesn't vanish the instant the pointer moves away.
+  const remaining = useRef(SHOW_MS)
   useEffect(() => {
-    if (typing || paused || toast.leaving) return
-    const ms = toast.sent ? 1500 : toast.actions?.length ? 7500 : big ? 6500 : 4500
-    const id = window.setTimeout(() => onDismiss(toast.id), ms)
-    return () => window.clearTimeout(id)
-  }, [typing, paused, toast.leaving, toast.sent, toast.actions, toast.id, big, onDismiss])
+    if (paused || toast.leaving) return
+    const started = Date.now()
+    const id = window.setTimeout(() => onDismiss(toast.id, 'slow'), remaining.current)
+    return () => {
+      window.clearTimeout(id)
+      remaining.current = Math.max(1500, remaining.current - (Date.now() - started))
+    }
+  }, [paused, toast.leaving, toast.id, onDismiss])
 
   return (
     <div
@@ -81,7 +93,13 @@ function Bubble({
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className={`pointer-events-auto w-full max-w-sm ${toast.leaving ? 'animate-toast-out' : 'animate-toast-in'} ${
+      className={`w-full max-w-sm ${
+        toast.leaving === 'slow'
+          ? 'pointer-events-none animate-toast-fade'
+          : toast.leaving === 'fast'
+            ? 'pointer-events-none animate-toast-out'
+            : 'pointer-events-auto animate-toast-in'
+      } ${
         big
           ? 'rounded-[1.1rem] bg-linear-to-r from-indigo-500 via-violet-500 to-pink-500 p-[1.5px] shadow-[0_16px_50px_rgb(99_102_241/0.35)]'
           : 'rounded-2xl shadow-[0_12px_40px_rgb(15_23_42/0.16)]'
