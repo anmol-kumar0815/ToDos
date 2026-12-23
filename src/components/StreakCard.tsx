@@ -34,8 +34,8 @@ export function StreakCard({ rows }: { rows: Row[] }) {
 
       <div className="grid grid-cols-2 gap-4">
         {people.map(({ label, streak }, i) => (
-          <Card key={label} style={{ animationDelay: `${(i + 1) * 70}ms` }}>
-            <p className="text-sm font-medium text-slate-500">{label}</p>
+          <Card key={label} className="min-w-0" style={{ animationDelay: `${(i + 1) * 70}ms` }}>
+            <p className="truncate text-sm font-medium text-slate-500">{label}</p>
             <p className="mt-1 flex items-center gap-1.5 text-2xl font-bold tabular-nums">
               <Flame
                 size={20}

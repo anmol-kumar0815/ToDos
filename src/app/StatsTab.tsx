@@ -6,6 +6,7 @@ import { WeeklyChart } from '../components/WeeklyChart'
 import { useTasks } from '../hooks/useTasks'
 import { expandCarryOvers } from '../lib/carryover'
 import { daysInRange, formatDayWithOrdinal, shiftDate } from '../lib/dates'
+import { YOU_AND_PARTNER, type People } from '../lib/people'
 import { RANGE_OPTIONS, resolveRange, type DateRange, type RangePreset } from '../lib/ranges'
 import { dailyStats, streak, sumCompletion, togetherStreak } from '../lib/stats'
 
@@ -17,9 +18,11 @@ type Props = {
   userId: string
   today: string
   view: 'week' | 'streaks'
+  /** Names for the two people; "You" and "Partner" when not given. */
+  people?: People
 }
 
-export function StatsTab({ coupleId, userId, today, view }: Props) {
+export function StatsTab({ coupleId, userId, today, view, people = YOU_AND_PARTNER }: Props) {
   const from = shiftDate(today, -(HISTORY_DAYS - 1))
   const { tasks: fetched, loading, error, reload } = useTasks(coupleId, from, today)
   // A carried-over task counts as unfinished on each day it slipped from.
@@ -44,8 +47,8 @@ export function StatsTab({ coupleId, userId, today, view }: Props) {
       <StreakCard
         rows={[
           { label: 'Together', streak: togetherStreak(mine, partner, today) },
-          { label: 'You', streak: streak(mine, today) },
-          { label: 'Partner', streak: streak(partner, today) },
+          { label: people.mine, streak: streak(mine, today) },
+          { label: people.partner, streak: streak(partner, today) },
         ]}
       />
     )
@@ -114,15 +117,15 @@ export function StatsTab({ coupleId, userId, today, view }: Props) {
         <>
           <Card style={{ animationDelay: '60ms' }}>
             <div className="grid grid-cols-3 gap-3 text-center">
-              <Summary label="You" color="#2a78d6" value={fmt(totals.mine.percent)} sub={`${totals.mine.done}/${totals.mine.total}`} />
-              <Summary label="Partner" color="#eb6834" value={fmt(totals.partner.percent)} sub={`${totals.partner.done}/${totals.partner.total}`} />
+              <Summary label={people.mine} color="#2a78d6" value={fmt(totals.mine.percent)} sub={`${totals.mine.done}/${totals.mine.total}`} />
+              <Summary label={people.partner} color="#eb6834" value={fmt(totals.partner.percent)} sub={`${totals.partner.done}/${totals.partner.total}`} />
               <Summary label="Together" color="#7c3aed" value={fmt(totals.combined.percent)} sub={`${totals.combined.done}/${totals.combined.total}`} />
             </div>
           </Card>
 
           <Card style={{ animationDelay: '120ms' }}>
             <h3 className="mb-2 font-semibold">Daily completion</h3>
-            <WeeklyChart days={days} />
+            <WeeklyChart days={days} people={people} />
           </Card>
         </>
       )}
@@ -160,10 +163,10 @@ function DateField({
 
 function Summary({ label, color, value, sub }: { label: string; color: string; value: string; sub: string }) {
   return (
-    <div>
+    <div className="min-w-0">
       <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
-        <span className="size-2 rounded-full" style={{ background: color }} aria-hidden />
-        {label}
+        <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+        <span className="truncate">{label}</span>
       </p>
       <p className="text-3xl font-bold tabular-nums">{value}</p>
       <p className="text-xs text-slate-500">{sub} tasks</p>

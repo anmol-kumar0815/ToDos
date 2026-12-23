@@ -17,20 +17,26 @@ import { useTasks } from '../hooks/useTasks'
 import { formatLongDate, shiftDate } from '../lib/dates'
 import { errorMessage } from '../lib/errors'
 import { expandCarryOvers } from '../lib/carryover'
+import type { People } from '../lib/people'
 import { completion } from '../lib/stats'
 import type { Task, TaskInput } from '../types'
 
 type Props = {
   coupleId: string
+  /** Whose tasks are listed first: the signed-in user, or the first member in read-only mode. */
   userId: string
   /** The other member of this space, or null until they join. */
   partnerId: string | null
   today: string
   /** Every space the user is in, for adding a task to several at once. */
   spaces: SpaceOption[]
+  /** Names for the two people; "You" and "Partner" when not given. */
+  people?: People
+  /** An admin viewing someone else's space: everything is shown, nothing can be changed. */
+  readOnly?: boolean
 }
 
-export function TodayTab({ coupleId, userId, partnerId, today, spaces }: Props) {
+export function TodayTab({ coupleId, userId, partnerId, today, spaces, people, readOnly = false }: Props) {
   // null means "follow today", so the view rolls over at midnight.
   const [selected, setSelected] = useState<string | null>(null)
   const date = selected ?? today
@@ -109,7 +115,7 @@ export function TodayTab({ coupleId, userId, partnerId, today, spaces }: Props) 
         <InlineLoading label="Loading tasks…" />
       ) : (
         <>
-          <ProgressCard mine={completion(mine)} partner={completion(partner)} />
+          <ProgressCard mine={completion(mine)} partner={completion(partner)} people={people} />
           {dayStatus.available && (
             <DayStatusCard
               date={date}
@@ -117,6 +123,8 @@ export function TodayTab({ coupleId, userId, partnerId, today, spaces }: Props) 
               mine={myDoneAt}
               partner={partnerDoneAt}
               onChange={changeDayDone}
+              people={people}
+              readOnly={readOnly}
             />
           )}
           <TaskList
@@ -129,6 +137,8 @@ export function TodayTab({ coupleId, userId, partnerId, today, spaces }: Props) 
             onToggle={(t: Task) => void act(() => setTaskCompleted(t, t.completed_at === null))}
             onEdit={(t: Task, input: TaskInput, spaceIds: string[]) => actOrThrow(() => saveTask(t, input, spaceIds))}
             onDelete={(t: Task) => void act(() => deleteTask(t))}
+            people={people}
+            readOnly={readOnly}
           />
         </>
       )}

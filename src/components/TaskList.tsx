@@ -1,6 +1,7 @@
 import { ArrowUpDown, ChevronDown, Moon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { DayTask } from '../lib/carryover'
+import { tasksTitle, YOU_AND_PARTNER, type People } from '../lib/people'
 import { SORT_OPTIONS, sortTasks, type SortKey } from '../lib/sort'
 import type { Task, TaskInput } from '../types'
 import { TaskForm, type SpaceOption } from './TaskForm'
@@ -20,6 +21,9 @@ type Props = {
   onToggle: (task: Task) => void
   onEdit: (task: Task, input: TaskInput, spaceIds: string[]) => Promise<void>
   onDelete: (task: Task) => void
+  people?: People
+  /** Someone else's space: nothing can be added, completed, edited or deleted. */
+  readOnly?: boolean
 }
 
 const SORT_STORAGE_KEY = 'todos:sort'
@@ -50,8 +54,8 @@ function SectionTitle({
 }) {
   return (
     <div className="mb-2 flex items-center gap-2">
-      <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
-      <h3 className="font-semibold">{children}</h3>
+      <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+      <h3 className="min-w-0 truncate font-semibold">{children}</h3>
       <div className="ml-auto flex items-center gap-1.5">
         {action}
         <span className="rounded-full bg-slate-900/5 px-2 py-0.5 text-xs font-medium text-slate-500 tabular-nums">
@@ -95,6 +99,8 @@ export function TaskList({
   onToggle,
   onEdit,
   onDelete,
+  people = YOU_AND_PARTNER,
+  readOnly = false,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [sort, setSort] = useState<SortKey>(loadSort)
@@ -130,10 +136,12 @@ export function TaskList({
           count={mine.length}
           action={<SortMenu value={sort} onChange={changeSort} />}
         >
-          Your tasks
+          {tasksTitle(people.mine)}
         </SectionTitle>
         {mine.length === 0 ? (
-          <p className="px-2 py-3 text-sm text-slate-500">Nothing planned yet. Add your first task below.</p>
+          <p className="px-2 py-3 text-sm text-slate-500">
+            {readOnly ? 'No tasks yet' : 'Nothing planned yet. Add your first task below.'}
+          </p>
         ) : (
           <ul>
             {mine.map((t, i) => (
@@ -141,7 +149,7 @@ export function TaskList({
                 key={t.id}
                 task={t}
                 index={i}
-                editable={t.movedTo === null}
+                editable={!readOnly && t.movedTo === null}
                 editing={t.id === editingId}
                 {...handlers}
               />
@@ -149,7 +157,7 @@ export function TaskList({
           </ul>
         )}
         {/* Hidden while a task is being edited so there is only one form on screen. */}
-        {!isEditing && (
+        {!isEditing && !readOnly && (
           <div className="mt-3 animate-fade-up">
             <TaskForm mode="add" spaces={spaces} defaultSpaceId={currentSpaceId} onSubmit={onAdd} />
           </div>
@@ -167,7 +175,7 @@ export function TaskList({
             )
           }
         >
-          Partner's tasks
+          {tasksTitle(people.partner)}
         </SectionTitle>
         {partner.length === 0 ? (
           <p className="px-2 py-3 text-sm text-slate-500">No tasks yet</p>

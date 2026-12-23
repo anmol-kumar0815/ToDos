@@ -1,6 +1,7 @@
 import { format, parseISO } from 'date-fns'
 import { Moon } from 'lucide-react'
 import { useState } from 'react'
+import { YOU_AND_PARTNER, type People } from '../lib/people'
 import { Card } from './ui'
 
 const YOU = '#2a78d6'
@@ -16,10 +17,21 @@ type Props = {
   /** When your partner marked the day done; null if not, undefined if there's no partner yet. */
   partner: string | null | undefined
   onChange: (done: boolean) => Promise<void>
+  people?: People
+  /** Someone else's space: show both people's status, with no toggle. */
+  readOnly?: boolean
 }
 
 /** "Done for the day" for you (with the toggle) and your partner. Hidden for future days. */
-export function DayStatusCard({ date, today, mine, partner, onChange }: Props) {
+export function DayStatusCard({
+  date,
+  today,
+  mine,
+  partner,
+  onChange,
+  people = YOU_AND_PARTNER,
+  readOnly = false,
+}: Props) {
   const [busy, setBusy] = useState(false)
   const isToday = date === today
   if (date > today) return null
@@ -36,8 +48,10 @@ export function DayStatusCard({ date, today, mine, partner, onChange }: Props) {
   return (
     <Card className={`grid gap-4 ${partner === undefined ? '' : 'grid-cols-2'}`} style={{ animationDelay: '30ms' }}>
       <div className="min-w-0">
-        <Label color={YOU}>You</Label>
-        {mine ? (
+        <Label color={YOU}>{people.mine}</Label>
+        {readOnly ? (
+          <Status at={mine} isToday={isToday} />
+        ) : mine ? (
           <div className="animate-pop">
             <DoneChip at={mine} />
             {isToday && (
@@ -66,30 +80,39 @@ export function DayStatusCard({ date, today, mine, partner, onChange }: Props) {
 
       {partner !== undefined && (
         <div className="min-w-0">
-          <Label color={PARTNER}>Partner</Label>
-          {partner ? (
-            <div className="animate-pop">
-              <DoneChip at={partner} />
-            </div>
-          ) : isToday ? (
-            <p className="flex items-center gap-2 py-2 text-sm text-slate-500">
-              <span className="size-2 animate-pulse rounded-full bg-amber-400" aria-hidden />
-              Still going
-            </p>
-          ) : (
-            <NotMarked />
-          )}
+          <Label color={PARTNER}>{people.partner}</Label>
+          <Status at={partner} isToday={isToday} />
         </div>
       )}
     </Card>
   )
 }
 
+/** Someone's status without a toggle. */
+function Status({ at, isToday }: { at: string | null; isToday: boolean }) {
+  if (at) {
+    return (
+      <div className="animate-pop">
+        <DoneChip at={at} />
+      </div>
+    )
+  }
+  if (isToday) {
+    return (
+      <p className="flex items-center gap-2 py-2 text-sm text-slate-500">
+        <span className="size-2 animate-pulse rounded-full bg-amber-400" aria-hidden />
+        Still going
+      </p>
+    )
+  }
+  return <NotMarked />
+}
+
 function Label({ color, children }: { color: string; children: string }) {
   return (
     <p className="mb-1.5 flex items-center gap-2 text-xs font-medium text-slate-500">
-      <span className="size-2 rounded-full" style={{ background: color }} aria-hidden />
-      {children}
+      <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+      <span className="truncate">{children}</span>
     </p>
   )
 }

@@ -1,3 +1,4 @@
+import { YOU_AND_PARTNER, type People } from '../lib/people'
 import type { Completion } from '../lib/stats'
 import { Card } from './ui'
 
@@ -10,7 +11,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 function PersonRing({ label, color, c }: { label: string; color: string; c: Completion }) {
   const percent = c.percent ?? 0
   return (
-    <div className="flex flex-1 flex-col items-center gap-3">
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-3">
       <div
         role="progressbar"
         aria-label={`${label} completion`}
@@ -47,8 +48,8 @@ function PersonRing({ label, color, c }: { label: string; color: string; c: Comp
       </div>
       <div className="w-full">
         <p className="mb-1.5 flex items-center justify-center gap-2 text-sm font-medium">
-          <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
-          {label}
+          <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+          <span className="truncate">{label}</span>
         </p>
         <div className="h-2 overflow-hidden rounded-full bg-slate-200/70">
           <div
@@ -64,11 +65,19 @@ function PersonRing({ label, color, c }: { label: string; color: string; c: Comp
   )
 }
 
-export function ProgressCard({ mine, partner }: { mine: Completion; partner: Completion }) {
+export function ProgressCard({
+  mine,
+  partner,
+  people = YOU_AND_PARTNER,
+}: {
+  mine: Completion
+  partner: Completion
+  people?: People
+}) {
   return (
     <Card className="flex items-start gap-4">
-      <PersonRing label="You" color={YOU} c={mine} />
-      <PersonRing label="Partner" color={PARTNER} c={partner} />
+      <PersonRing label={people.mine} color={YOU} c={mine} />
+      <PersonRing label={people.partner} color={PARTNER} c={partner} />
     </Card>
   )
 }
