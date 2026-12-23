@@ -1,5 +1,5 @@
 import { Check, Heart } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTweenedNumber } from '../hooks/useTweenedNumber'
 import { YOU_AND_PARTNER, type People } from '../lib/people'
 import type { Completion } from '../lib/stats'
@@ -12,19 +12,22 @@ const RADIUS = 52
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
 /**
- * One person's ring, bar and count. When the numbers change, the ring, the percentage and the bar
- * glide together from the old value to the new one over `fillMs`.
+ * One person's ring, bar and count, with anything extra (like their day status) underneath. When
+ * the numbers change, the ring, the percentage and the bar glide together from the old value to
+ * the new one over `fillMs`.
  */
 export function PersonRing({
   label,
   color,
   c,
   fillMs = 700,
+  children,
 }: {
   label: string
   color: string
   c: Completion
   fillMs?: number
+  children?: ReactNode
 }) {
   const percent = useTweenedNumber(c.percent ?? 0, fillMs)
   // Complete once the ring has actually closed, so the halo lands as it closes.
@@ -103,18 +106,27 @@ export function PersonRing({
           {c.percent === null ? 'No tasks yet' : `${c.done}/${c.total} tasks`}
         </p>
       </div>
+      {children && <div className="flex w-full flex-col items-center">{children}</div>}
     </div>
   )
 }
 
+/**
+ * Both people's progress side by side, each with their "done for the day" status under their
+ * ring when given (yours with the button to mark it).
+ */
 export function ProgressCard({
   mine,
   partner,
   people = YOU_AND_PARTNER,
+  mineStatus,
+  partnerStatus,
 }: {
   mine: Completion
   partner: Completion
   people?: People
+  mineStatus?: ReactNode
+  partnerStatus?: ReactNode
 }) {
   const both = mine.percent === 100 && partner.percent === 100
   return (
@@ -126,8 +138,12 @@ export function ProgressCard({
         </p>
       )}
       <div className="flex items-start gap-4">
-        <PersonRing label={people.mine} color={YOU} c={mine} />
-        <PersonRing label={people.partner} color={PARTNER} c={partner} />
+        <PersonRing label={people.mine} color={YOU} c={mine}>
+          {mineStatus}
+        </PersonRing>
+        <PersonRing label={people.partner} color={PARTNER} c={partner}>
+          {partnerStatus}
+        </PersonRing>
       </div>
     </Card>
   )

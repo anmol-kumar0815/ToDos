@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { confetti } from '../components/cheers/confetti'
 import { DayRecap } from '../components/DayRecap'
-import { DayStatusCard } from '../components/DayStatusCard'
+import { DayStatus, MyDayStatus } from '../components/DayStatus'
 import { ProgressCard } from '../components/ProgressCard'
 import type { SpaceOption } from '../components/TaskForm'
 import { TaskList } from '../components/TaskList'
@@ -61,6 +61,9 @@ export function TodayTab({
   const dayStatus = useDayDone(partnerId ? [userId, partnerId] : [userId], date)
   const myDoneAt = dayStatus.doneAt.get(userId) ?? null
   const partnerDoneAt = partnerId ? (dayStatus.doneAt.get(partnerId) ?? null) : undefined
+  // "Done for the day" under each ring: not for future days, and only once loaded for this day
+  // (while another day loads, the status still holds the previous one's).
+  const showDayStatus = dayStatus.available && dayStatus.loadedDay === date && date <= today
   const history = useHistory(coupleId, today, !readOnly)
   // The day the recap is open for, if any.
   const [recapDate, setRecapDate] = useState<string | null>(null)
@@ -178,20 +181,26 @@ export function TodayTab({
         <InlineLoading label="Loading tasks…" />
       ) : (
         <>
-          <ProgressCard mine={completion(mine)} partner={completion(partner)} people={people} />
-          {dayStatus.available && (
-            <DayStatusCard
-              date={date}
-              today={today}
-              mine={myDoneAt}
-              partner={partnerDoneAt}
-              onChange={changeDayDone}
-              people={people}
-              readOnly={readOnly}
-              allDone={completion(mine).percent === 100}
-              onShowRecap={readOnly ? undefined : () => setRecapDate(date)}
-            />
-          )}
+          <ProgressCard
+            mine={completion(mine)}
+            partner={completion(partner)}
+            people={people}
+            mineStatus={
+              showDayStatus &&
+              (readOnly ? (
+                <DayStatus at={myDoneAt} isToday={date === today} />
+              ) : (
+                <MyDayStatus
+                  at={myDoneAt}
+                  isToday={date === today}
+                  allDone={completion(mine).percent === 100}
+                  onChange={changeDayDone}
+                  onShowRecap={() => setRecapDate(date)}
+                />
+              ))
+            }
+            partnerStatus={showDayStatus && partnerDoneAt !== undefined && <DayStatus at={partnerDoneAt} isToday={date === today} />}
+          />
           {recapDate === date && !readOnly && (
             // Re-keyed when the day's outcome changes, so the headline is picked for the new one.
             <DayRecap
