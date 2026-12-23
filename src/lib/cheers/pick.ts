@@ -50,6 +50,8 @@ export function pick(
   candidates: Candidate[],
   vars: Vars,
   rng: () => number = Math.random,
+  /** Off for follow-ups, so they don't crowd out the main kinds of message in the history. */
+  { trackAngle = true }: { trackAngle?: boolean } = {},
 ): { text: string; pool: string } | null {
   const recent = recentLines()
   const angles = recentAngles()
@@ -82,11 +84,11 @@ export function pick(
       : [...chosen.lines].sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id))[0]
 
   rememberLine(line.id)
-  rememberAngle(chosen.pool)
+  if (trackAngle) rememberAngle(chosen.pool)
   return { text: fill(line.line, vars), pool: chosen.pool }
 }
 
 /** Shorthand for a single kind of message. */
 export function line(pool: string, vars: Vars = {}, rng?: () => number): string | null {
-  return pick([{ pool, weight: 1 }], vars, rng)?.text ?? null
+  return pick([{ pool, weight: 1 }], vars, rng, { trackAngle: false })?.text ?? null
 }

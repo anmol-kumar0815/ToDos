@@ -159,6 +159,8 @@ export function everydayCandidates(ctx: CompletionContext): Candidate[] {
   if (date > today) return [...c, { pool: 'future_day', weight: 5 }]
 
   const left = after.total - after.done
+  // Reward and motivation in one line, always in the mix.
+  c.push({ pool: 'motivational', weight: 2 })
   const firstOfDay = before.done === 0
   if (firstOfDay) {
     const s = ctx.streak
@@ -212,6 +214,37 @@ function backlogDays(task: CheerTask): number {
 
 const PROGRESS_POOLS = new Set(['halfway', 'one_left', 'few_left', 'streak_extended'])
 
+/** Kinds of message that already point you forward on their own. */
+const SELF_MOTIVATING = new Set(['motivational', 'halfway', 'one_left', 'few_left'])
+
+/** A line that already pushes forward ("Keep going", "Finish strong") doesn't get another push. */
+const PUSHY = /\b(keep|next|onward|don't stop|got this|finish strong|go again|to go|your turn|catch up|tomorrow)\b/i
+
+/** A line telling you to rest shouldn't be followed by "three more, go!". */
+const RESTFUL = /\b(break|rest|sleep|bed|snack|stretch)\b/i
+
+/** Adds a motivational follow-up to a rewarding line, some of the time. */
+function withPush(text: string, candidates: Candidate[], vars: Vars, rng: () => number, chance: number): string {
+  if (PUSHY.test(text) || RESTFUL.test(text) || rng() >= chance) return text
+  const push = pick(candidates, vars, rng, { trackAngle: false })
+  return push ? `${text} ${push.text}` : text
+}
+
+/** Which follow-up pushes fit after an everyday line. */
+function pushCandidates(ctx: CompletionContext, pool: string): Candidate[] {
+  const left = ctx.after.total - ctx.after.done
+  const hour = ctx.now.getHours()
+  const c: Candidate[] = [{ pool: left === 1 ? 'push_one' : 'push_some', weight: 4 }]
+  if (left >= 2 && hour >= 5 && hour < 12) c.push({ pool: 'push_morning', weight: 1.5 })
+  if (hour >= 18 || hour < 5) c.push({ pool: 'push_evening', weight: 1.5 })
+  const s = ctx.streak
+  if (s && s.after.current > s.before.current && s.after.current >= 2) {
+    // A line about the streak is best followed by a nudge to keep it going.
+    c.push({ pool: 'push_streak', weight: pool === 'streak_extended' ? 8 : 2 })
+  }
+  return c
+}
+
 function completionVars(ctx: CompletionContext): Vars {
   const left = ctx.after.total - ctx.after.done
   const backlog = backlogDays(ctx.task)
@@ -221,6 +254,7 @@ function completionVars(ctx: CompletionContext): Vars {
     total: ctx.after.total,
     left: left > 0 ? word(left) : undefined,
     streak: ctx.streak && ctx.streak.after.current >= 2 ? ctx.streak.after.current : undefined,
+    next: ctx.streak && ctx.streak.after.current >= 2 ? ctx.streak.after.current + 1 : undefined,
     days: backlog > 0 ? daysText(backlog) : undefined,
     duration: ctx.task.duration_minutes ? formatDuration(ctx.task.duration_minutes) : undefined,
     partner: ctx.partner ? ctx.partnerName : undefined,
@@ -251,6 +285,7 @@ function chipsFor(ctx: CompletionContext, pool: string): string[] {
 export function completionCheers(ctx: CompletionContext, scope: string, rng: () => number = Math.random): Cheer[] {
   const vars = completionVars(ctx)
   const cheers: Cheer[] = []
+  let followUp: string | null = null
 
   for (const moment of detectMoments(ctx)) {
     if (hasFired(scope, moment.key)) {
@@ -265,7 +300,13 @@ export function completionCheers(ctx: CompletionContext, scope: string, rng: () 
     // Both done counts as you being all done too.
     if (moment.key.startsWith('both:')) markFired(scope, `alldone:${ctx.date}`)
     const picked = pick(moment.candidates, { ...vars, ...moment.vars }, rng)
-    if (picked) cheers.push({ text: picked.text, tone: 'big', confetti: !cheers.some((c) => c.confetti) })
+    if (picked) {
+      const first = !cheers.some((c) => c.tone === 'big')
+      // The first big moment also looks ahead: to tomorrow after a full day, or to the next milestone.
+      if (first) followUp = /^(alldone|both|perfect):/.test(moment.key) ? 'push_after_done' : 'push_after_milestone'
+      const text = first && followUp ? withPush(picked.text, [{ pool: followUp, weight: 1 }], vars, rng, 0.7) : picked.text
+      cheers.push({ text, tone: 'big', confetti: first })
+    }
     if (cheers.filter((c) => c.tone === 'big').length >= 2) break
   }
   if (cheers.length > 0) return cheers
@@ -274,10 +315,15 @@ export function completionCheers(ctx: CompletionContext, scope: string, rng: () 
   if (!picked) return []
   let text = picked.text
   const left = ctx.after.total - ctx.after.done
-  // Sometimes add where you stand, like a friend would ("…Two to go.").
-  if (!PROGRESS_POOLS.has(picked.pool) && left > 0 && ctx.date === ctx.today && rng() < 0.35) {
-    const tail = line(left === 1 ? 'tail_one' : 'tail_some', vars, rng)
-    if (tail) text = `${text} ${tail}`
+  if (ctx.date === ctx.today && left > 0) {
+    if (!SELF_MOTIVATING.has(picked.pool)) {
+      // Reward first, then a nudge forward, like a friend would ("…Ride this momentum.").
+      text = withPush(text, pushCandidates(ctx, picked.pool), vars, rng, 0.8)
+    } else if (!PROGRESS_POOLS.has(picked.pool) && rng() < 0.3) {
+      // Already motivating; sometimes add where you stand ("…Two to go.").
+      const tail = line(left === 1 ? 'tail_one' : 'tail_some', vars, rng)
+      if (tail) text = `${text} ${tail}`
+    }
   }
   const chips = chipsFor(ctx, picked.pool)
   return [{ text, tone: 'small', ...(chips.length ? { chips } : {}) }]
@@ -301,6 +347,12 @@ export function partnerCheer(u: PartnerUpdate, scope: string, rng: () => number 
     n: word(u.completed.length),
   }
   const reachedAll = u.partnerAfter.percent === 100 && u.partnerBefore.percent !== 100
+  // With tasks of your own still open, their progress is a nudge for you too.
+  // Not after a line that already asks something ("Send some love?"): one question is enough.
+  const nudge = (text: string) =>
+    u.mine.total > u.mine.done && !text.endsWith('?')
+      ? withPush(text, [{ pool: 'push_partner', weight: 1 }], vars, rng, 0.5)
+      : text
 
   if (reachedAll && u.mine.percent === 100 && !hasFired(scope, `both:${u.date}`)) {
     markFired(scope, `both:${u.date}`)
@@ -310,10 +362,10 @@ export function partnerCheer(u: PartnerUpdate, scope: string, rng: () => number 
   if (reachedAll && !hasFired(scope, `partner-alldone:${u.date}`)) {
     markFired(scope, `partner-alldone:${u.date}`)
     const text = line('partner_all_done', vars, rng)
-    if (text) return { text, tone: 'small' }
+    if (text) return { text: nudge(text), tone: 'small' }
   }
   const text = line(u.completed.length > 1 ? 'partner_completed_many' : 'partner_completed', vars, rng)
-  return text ? { text, tone: 'small' } : null
+  return text ? { text: nudge(text), tone: 'small' } : null
 }
 
 export function partnerDayDoneCheer(partnerName: string, rng?: () => number): Cheer | null {
@@ -325,7 +377,7 @@ export function reactionCheer(
   reaction: { key: string; emoji: string },
   taskTitle: string,
   partnerName: string,
-  rng?: () => number,
+  rng: () => number = Math.random,
 ): Cheer | null {
   const picked = pick(
     [
@@ -335,7 +387,8 @@ export function reactionCheer(
     { partner: partnerName, emoji: reaction.emoji, task: quoteTitle(taskTitle) },
     rng,
   )
-  return picked ? { text: picked.text, tone: 'small' } : null
+  if (!picked) return null
+  return { text: withPush(picked.text, [{ pool: 'push_reaction', weight: 1 }], {}, rng, 0.5), tone: 'small' }
 }
 
 /** The headline of the end-of-day recap, matched to how the day went. */
@@ -353,6 +406,14 @@ export function recapHeadline(c: Completion, date: string, rng?: () => number): 
               ? 'recap_decent'
               : 'recap_light'
   return line(pool, { weekday: weekdayOf(date) }, rng) ?? ''
+}
+
+/** A forward-looking line for the recap: do it again, finish the rest, or start fresh. */
+export function recapPush(c: Completion, rng?: () => number): string {
+  const bucket = recapBucket(c)
+  const pool =
+    bucket === 'perfect' ? 'recap_push_perfect' : bucket === 'great' || bucket === 'decent' ? 'recap_push_good' : 'recap_push_light'
+  return line(pool, {}, rng) ?? ''
 }
 
 /** How the recap mentions the other person, or null to leave them out. */

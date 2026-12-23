@@ -107,7 +107,7 @@ export function TaskItem({
         />
         <span
           aria-hidden
-          className="flex size-6 items-center justify-center rounded-full border-2 border-slate-300 bg-white text-transparent transition-all duration-300 peer-checked:scale-110 peer-checked:border-transparent peer-checked:bg-linear-to-br peer-checked:from-indigo-500 peer-checked:to-violet-600 peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-indigo-500/30 peer-active:scale-90 peer-disabled:opacity-60"
+          className={`${celebration > 0 ? 'animate-check-bounce' : ''} flex size-6 items-center justify-center rounded-full border-2 border-slate-300 bg-white text-transparent transition-all duration-300 peer-checked:scale-110 peer-checked:border-transparent peer-checked:bg-linear-to-br peer-checked:from-indigo-500 peer-checked:to-violet-600 peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-indigo-500/30 peer-active:scale-90 peer-disabled:opacity-60`}
         >
           <Check size={14} strokeWidth={3.5} className={done ? 'animate-pop' : ''} />
         </span>

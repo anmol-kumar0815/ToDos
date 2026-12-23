@@ -6,7 +6,9 @@ import {
   everydayCandidates,
   partnerCheer,
   quoteTitle,
+  reactionCheer,
   recapHeadline,
+  recapPush,
   totalMilestone,
   type CompletionContext,
 } from './compose'
@@ -30,6 +32,7 @@ const ALL_VARS = {
   total: 5,
   left: 'two',
   streak: 6,
+  next: 7,
   best: 5,
   days: '3 days',
   duration: '1h 30m',
@@ -190,7 +193,8 @@ describe('completionCheers', () => {
     const first = completionCheers(done, 'scope')
     expect(first).toHaveLength(1)
     expect(first[0]).toMatchObject({ tone: 'big', confetti: true })
-    expect(LINES.all_done.map((l) => fill(l, { total: 4 }))).toContain(first[0].text)
+    // A big moment, sometimes followed by a look ahead to tomorrow.
+    expect(LINES.all_done.some((l) => first[0].text.startsWith(fill(l, { total: 4 })))).toBe(true)
 
     const again = completionCheers(done, 'scope')
     expect(again).toHaveLength(1)
@@ -207,6 +211,51 @@ describe('completionCheers', () => {
       const mentions = /\b5\b/.test(cheer.text)
       expect(mentions || cheer.chips?.includes('🔥 5-day streak')).toBe(true)
     }
+  })
+})
+
+describe('motivation', () => {
+  const zero = () => 0
+
+  it('follows a rewarding line with a push forward', () => {
+    const [cheer] = completionCheers(ctx(), 'scope', zero)
+    const reward = fill(LINES.generic[0], { task: '“Gym”' })
+    expect(cheer.text.startsWith(`${reward} `)).toBe(true)
+    const push = cheer.text.slice(reward.length + 1)
+    expect(LINES.push_some.map((l) => fill(l, { left: 'two' }))).toContain(push)
+  })
+
+  it('looks ahead to tomorrow after a full day', () => {
+    const [cheer] = completionCheers(ctx({ before: c(3, 4), after: c(4, 4) }), 'scope', zero)
+    expect(LINES.push_after_done.some((l) => cheer.text.endsWith(l))).toBe(true)
+  })
+
+  it('does not push twice when the line already does', () => {
+    // "…sent you ❤️ for…" gets a push; a line like "Keep going." would not.
+    const cheer = reactionCheer({ key: 'heart', emoji: '❤️' }, 'Gym', 'your partner', zero)!
+    expect(LINES.push_reaction.some((l) => cheer.text.endsWith(l))).toBe(true)
+    for (let i = 0; i < 30; i++) {
+      const { text } = completionCheers(ctx({ before: c(2, 4), after: c(3, 4) }), 's' + i)[0]
+      expect(text.match(/\bkeep\b/gi)?.length ?? 0, text).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('never pushes after telling you to rest', () => {
+    const late = ctx({ now: new Date('2026-12-23T23:40:00'), before: c(1, 4), after: c(2, 4) })
+    const pushes = Object.entries(LINES)
+      .filter(([pool]) => pool.startsWith('push_'))
+      .flatMap(([, lines]) => lines.map((l) => fill(l, { left: 'two', next: 7 })))
+    for (let i = 0; i < 40; i++) {
+      const { text } = completionCheers(late, 's' + i)[0]
+      if (/\b(break|rest|sleep|bed|snack|stretch)\b/i.test(text)) {
+        expect(pushes.some((p) => text.endsWith(` ${p}`)), text).toBe(false)
+      }
+    }
+  })
+
+  it('gives the recap a line about tomorrow that fits the day', () => {
+    expect(LINES.recap_push_perfect).toContain(recapPush(c(3, 3)))
+    expect(LINES.recap_push_light).toContain(recapPush(c(0, 3)))
   })
 })
 

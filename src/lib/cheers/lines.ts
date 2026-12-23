@@ -3,9 +3,12 @@
  *
  * Voice: a warm friend texting you, not an app. Short, specific, a little playful, never
  * corporate ("Great job!"). Contractions, the occasional emoji, no exclamation-mark spam.
+ * Every message should reward (notice what you did) and motivate (point you forward). Most
+ * lines below do the first; the push_* follow-ups are added after them to do the second.
  *
  * Placeholders are filled in by pick.ts: {task} (the title, already in quotes), {done},
- * {total}, {left} (a word for small numbers: "two"), {streak}, {best}, {days} ("3 days"),
+ * {total}, {left} (a word for small numbers: "two"), {streak}, {next} (tomorrow's streak),
+ * {best}, {days} ("3 days"),
  * {duration} ("1h 30m"), {partner} ("your partner"), {weekday}, {dayName}, {roll}, {n},
  * {emoji}. A capitalised placeholder ({Left}, {Partner}) gets a capital first letter.
  * A line whose placeholders can't all be filled is simply never picked.
@@ -49,6 +52,25 @@ export const LINES: Record<string, string[]> = {
     'Done and dusted.',
     "Kept your word to yourself. That's the whole game.",
     'Yes. {task}, out of the way.',
+  ],
+
+  // Reward and motivation in one line.
+  motivational: [
+    'Every one you finish makes the next one easier. Keep going.',
+    'Small wins add up to big days. This is one of them.',
+    "That's discipline, and it compounds. Keep stacking these.",
+    "You're proving to yourself you can do this. Keep proving it.",
+    'Progress, not perfection. And that was real progress.',
+    'This is what showing up looks like. Keep showing up.',
+    "One step at a time, and you're taking them. Keep moving.",
+    'Done beats perfect, every time. On to the next.',
+    'Momentum is on your side now. Use it.',
+    'See how much easier it gets once you start? Keep that going.',
+    "You did the thing. Now let's do the next thing.",
+    'Every tick is a promise kept to yourself. Keep keeping them.',
+    "That's the version of you that gets things done. More of that.",
+    "Consistency beats intensity, and you're being consistent. Keep it up.",
+    "Doing beats planning to do. You're doing. Keep at it.",
   ],
 
   // ─── Where you are in the day ────────────────────────────────────────────────────────────
@@ -279,6 +301,77 @@ export const LINES: Record<string, string[]> = {
     "{Partner}'s done. A few more and you can both relax.",
     "Team effort today. {Partner}'s finished, and you're getting there.",
     'Catching up to {partner}. Nicely done.',
+  ],
+
+  // ─── Motivational follow-ups, added after a line that only rewards ───────────────────────
+  push_some: [
+    'Keep that energy for the next one.',
+    "{Left} to go, and you're clearly on it.",
+    'Ride this momentum into the next one.',
+    "The next one's all yours.",
+    "{Left} more. You've already shown you can.",
+    'Keep the wins coming.',
+    "Don't slow down now.",
+    'Stack another one on top.',
+    "You're building momentum. Keep it rolling.",
+    '{Left} left, and every one gets easier.',
+    "Let's keep this going.",
+    "Another win is right there waiting.",
+    "You're in the zone. Stay there.",
+  ],
+  push_one: [
+    'One more and the day is yours. Finish strong.',
+    "Last one left. You've got this.",
+    'Just one to go. Bring it home.',
+    "One more push and you're done.",
+    "Finish line's right there. Go get it.",
+    "One left. Let's close it out.",
+  ],
+  push_morning: [
+    'Plenty of day left to make it a great one.',
+    "Strong start. Let's turn it into a strong day.",
+    "The morning's yours. Keep claiming it.",
+  ],
+  push_evening: [
+    'Finish the day strong.',
+    "A little more and tonight's all yours.",
+    'Close out the day on a high.',
+  ],
+  push_streak: [
+    'Come back tomorrow and make it {next}.',
+    'Day {next} is waiting for you tomorrow.',
+    "Don't break the chain. Tomorrow makes it {next}.",
+    "Same time tomorrow? That'd be {next}.",
+  ],
+  push_after_done: [
+    'Rest up. Same energy tomorrow?',
+    'Bring this energy back tomorrow.',
+    'Remember this feeling tomorrow morning.',
+    'Tomorrow, we go again.',
+    "You've set the bar. Let's clear it again tomorrow.",
+    'Days like this build the habit. Do it again tomorrow.',
+  ],
+  push_after_milestone: [
+    "Let's see how far you can take this.",
+    "And you're just getting started.",
+    'Next milestone, here we come.',
+    "Keep going. The next one's closer than you think.",
+    'This is only the beginning.',
+    "Imagine where you'll be in another month.",
+  ],
+  push_partner: [
+    'Your turn next?',
+    'Match that energy?',
+    'Want to tick one off too?',
+    "Don't let them have all the fun.",
+    'Perfect time to knock one out yourself.',
+    'Your move.',
+  ],
+  push_reaction: [
+    'Keep giving them reasons to cheer.',
+    "Let's earn another one.",
+    'Now go win the next one.',
+    'Feels good to be seen, right? Keep going.',
   ],
 
   // ─── Short add-ons after a line that didn't mention progress ─────────────────────────────
@@ -556,6 +649,24 @@ export const LINES: Record<string, string[]> = {
   recap_empty: [
     'No list today. Hope you enjoyed it.',
     "A day with nothing planned. Sometimes that's the plan.",
+  ],
+  recap_push_perfect: [
+    'Do it again tomorrow.',
+    "Let's make tomorrow just as good.",
+    'Remember how this feels, and chase it again tomorrow.',
+    "You've set the bar high. Tomorrow, clear it again.",
+  ],
+  recap_push_good: [
+    "Tomorrow, let's finish the rest.",
+    'Carry this momentum into tomorrow.',
+    "A fresh list tomorrow. You're ready for it.",
+    'Good days build great weeks. Keep stacking them.',
+  ],
+  recap_push_light: [
+    "Tomorrow's a clean slate. Start with just one.",
+    'One task tomorrow is all it takes to get going again.',
+    "Rest well. You'll come back stronger.",
+    'Every streak starts with a single day. Tomorrow could be day one.',
   ],
   recap_both_done: [
     'And {partner} finished everything too. Team win.',

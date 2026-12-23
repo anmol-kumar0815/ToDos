@@ -2,7 +2,7 @@ import { format, parseISO } from 'date-fns'
 import { Clock, Flame, History, ListChecks, Sparkles, X, Zap, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { backlogFrom, type DayTask } from '../lib/carryover'
-import { recapHeadline, recapPartnerLine } from '../lib/cheers/compose'
+import { recapHeadline, recapPartnerLine, recapPush } from '../lib/cheers/compose'
 import { formatDuration } from '../lib/duration'
 import { completion, type Completion } from '../lib/stats'
 import { Card } from './ui'
@@ -23,6 +23,7 @@ export function DayRecap({ date, tasks, streak, partner, partnerName, onClose }:
   const c = completion(tasks)
   // Picked once, so the words don't change under you while it's open.
   const [headline] = useState(() => recapHeadline(c, date))
+  const [push] = useState(() => recapPush(c))
   const [partnerLine] = useState(() => recapPartnerLine(partner, c, partnerName))
 
   const done = tasks.filter((t) => t.completed_at !== null)
@@ -60,6 +61,7 @@ export function DayRecap({ date, tasks, streak, partner, partnerName, onClose }:
         <Sparkles size={13} aria-hidden /> Your {format(parseISO(date), 'EEEE')}
       </p>
       <h3 className="mt-1 pr-8 text-xl font-bold tracking-tight text-balance">{headline}</h3>
+      {push && <p className="mt-1 text-sm font-medium text-indigo-700">{push}</p>}
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         {stats.map((s, i) => (
           <div
