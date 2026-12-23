@@ -20,6 +20,10 @@ type Props = {
   people?: People
   /** Someone else's space: show both people's status, with no toggle. */
   readOnly?: boolean
+  /** Every one of your tasks for the day is ticked: nudge toward calling it a day. */
+  allDone?: boolean
+  /** Opens the day's recap; offered once you've marked the day done. */
+  onShowRecap?: () => void
 }
 
 /** "Done for the day" for you (with the toggle) and your partner. Hidden for future days. */
@@ -31,6 +35,8 @@ export function DayStatusCard({
   onChange,
   people = YOU_AND_PARTNER,
   readOnly = false,
+  allDone = false,
+  onShowRecap,
 }: Props) {
   const [busy, setBusy] = useState(false)
   const isToday = date === today
@@ -54,25 +60,44 @@ export function DayStatusCard({
         ) : mine ? (
           <div className="animate-pop">
             <DoneChip at={mine} />
-            {isToday && (
-              <button
-                onClick={() => void toggle(false)}
-                disabled={busy}
-                className="mt-1 text-xs font-medium text-slate-500 hover:text-slate-800 hover:underline disabled:opacity-50"
-              >
-                Undo
-              </button>
-            )}
+            <div className="mt-1 flex gap-3">
+              {onShowRecap && (
+                <button
+                  onClick={onShowRecap}
+                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline"
+                >
+                  See recap
+                </button>
+              )}
+              {isToday && (
+                <button
+                  onClick={() => void toggle(false)}
+                  disabled={busy}
+                  className="text-xs font-medium text-slate-500 hover:text-slate-800 hover:underline disabled:opacity-50"
+                >
+                  Undo
+                </button>
+              )}
+            </div>
           </div>
         ) : isToday ? (
-          <button
-            onClick={() => void toggle(true)}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 transition duration-200 hover:bg-indigo-100 active:scale-95 disabled:opacity-50"
-          >
-            <Moon size={15} aria-hidden />
-            I'm done for today
-          </button>
+          <div>
+            {allDone && (
+              <p className="animate-fade-up mb-1.5 text-xs font-medium text-indigo-600">Everything's ticked off.</p>
+            )}
+            <button
+              onClick={() => void toggle(true)}
+              disabled={busy}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition duration-200 active:scale-95 disabled:opacity-50 ${
+                allDone
+                  ? 'animate-nudge bg-linear-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25 hover:brightness-110'
+                  : 'border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+              }`}
+            >
+              <Moon size={15} aria-hidden />
+              I'm done for today
+            </button>
+          </div>
         ) : (
           <NotMarked />
         )}

@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { confetti } from '../components/cheers/confetti'
+import { DayRecap } from '../components/DayRecap'
 import { DayStatusCard } from '../components/DayStatusCard'
 import { ProgressCard } from '../components/ProgressCard'
 import type { SpaceOption } from '../components/TaskForm'
@@ -11,13 +13,19 @@ import {
   saveTask,
   setTaskCompleted,
 } from '../features/tasks/taskService'
+import { useCelebrations } from '../features/cheers/useCelebrations'
+import { useHistory } from '../features/cheers/useHistory'
 import { setDayDone } from '../features/day/dayService'
+import type { ReactionKey } from '../features/reactions/reactionService'
+import { useReactions } from '../features/reactions/useReactions'
 import { useDayDone } from '../hooks/useDayDone'
 import { useTasks } from '../hooks/useTasks'
 import { formatLongDate, shiftDate } from '../lib/dates'
 import { errorMessage } from '../lib/errors'
 import { expandCarryOvers } from '../lib/carryover'
-import type { People } from '../lib/people'
+import { recapBucket } from '../lib/cheers/compose'
+import { personDays, streakInfo } from '../lib/cheers/history'
+import { YOU_AND_PARTNER, type People } from '../lib/people'
 import { completion } from '../lib/stats'
 import type { Task, TaskInput } from '../types'
 
@@ -36,25 +44,85 @@ type Props = {
   readOnly?: boolean
 }
 
-export function TodayTab({ coupleId, userId, partnerId, today, spaces, people, readOnly = false }: Props) {
+export function TodayTab({
+  coupleId,
+  userId,
+  partnerId,
+  today,
+  spaces,
+  people = YOU_AND_PARTNER,
+  readOnly = false,
+}: Props) {
   // null means "follow today", so the view rolls over at midnight.
   const [selected, setSelected] = useState<string | null>(null)
   const date = selected ?? today
-  const { tasks, loading, error, reload } = useTasks(coupleId, date, date)
+  const { tasks, loading, error, reload, mutate } = useTasks(coupleId, date, date)
   const [actionError, setActionError] = useState<string | null>(null)
   const dayStatus = useDayDone(partnerId ? [userId, partnerId] : [userId], date)
   const myDoneAt = dayStatus.doneAt.get(userId) ?? null
   const partnerDoneAt = partnerId ? (dayStatus.doneAt.get(partnerId) ?? null) : undefined
+  const history = useHistory(coupleId, today, !readOnly)
+  // The day the recap is open for, if any.
+  const [recapDate, setRecapDate] = useState<string | null>(null)
+
+  // The day's own tasks plus read-only entries for those carried over from it.
+  const dayTasks = useMemo(() => expandCarryOvers(tasks).filter((t) => t.task_date === date), [tasks, date])
+  const mine = dayTasks.filter((t) => t.user_id === userId)
+  const partner = dayTasks.filter((t) => t.user_id !== userId)
+  const reactions = useReactions(dayTasks.filter((t) => t.movedTo === null).map((t) => t.id))
+
+  function react(task: Task, key: ReactionKey | null) {
+    setActionError(null)
+    reactions.react(task.id, userId, key).catch((err) => setActionError(errorMessage(err)))
+  }
+
+  const celebrations = useCelebrations({
+    enabled: !readOnly,
+    coupleId,
+    userId,
+    partnerId,
+    date,
+    today,
+    tasks: dayTasks,
+    partnerDoneAt,
+    partnerDoneLoadedFor: dayStatus.loadedDay,
+    history: history.rows,
+    reactions: reactions.reactions,
+    reactionsLoadedFor: reactions.loadedFor,
+    reactionsAvailable: reactions.available,
+    people,
+    onReact: react,
+  })
+
+  /** Ticks or unticks right away (with a cheer when ticking), then saves; rolls back on failure. */
+  function toggle(task: Task) {
+    const completing = task.completed_at === null
+    if (completing) celebrations.celebrateCompletion(task)
+    setActionError(null)
+    mutate(task.id, { completed_at: completing ? new Date().toISOString() : null }, () =>
+      setTaskCompleted(task, completing),
+    )
+      // Ticking an earlier day can change streaks the stored history doesn't know about yet.
+      .then(() => {
+        if (date !== today) void history.reload()
+      })
+      .catch((err) => setActionError(errorMessage(err)))
+  }
 
   async function changeDayDone(done: boolean) {
     setActionError(null)
     try {
       await setDayDone(userId, date, done)
       await dayStatus.reload()
+      setRecapDate(done ? date : null)
+      if (done && completion(mine).percent === 100) confetti('medium')
     } catch (err) {
       setActionError(errorMessage(err))
     }
   }
+
+  const myStreak =
+    history.rows && date === today ? streakInfo(personDays(history.rows, userId, date, completion(mine)), today).current : null
 
   /** Runs a mutation, then refreshes. Failures show in the banner; resolves to whether it succeeded. */
   async function act(action: () => Promise<void>): Promise<boolean> {
@@ -73,11 +141,6 @@ export function TodayTab({ coupleId, userId, partnerId, today, spaces, people, r
   async function actOrThrow(action: () => Promise<void>) {
     if (!(await act(action))) throw new Error('Task was not saved')
   }
-
-  // The day's own tasks plus read-only entries for those carried over from it.
-  const dayTasks = expandCarryOvers(tasks).filter((t) => t.task_date === date)
-  const mine = dayTasks.filter((t) => t.user_id === userId)
-  const partner = dayTasks.filter((t) => t.user_id !== userId)
 
   return (
     <div className="space-y-4">
@@ -125,6 +188,20 @@ export function TodayTab({ coupleId, userId, partnerId, today, spaces, people, r
               onChange={changeDayDone}
               people={people}
               readOnly={readOnly}
+              allDone={completion(mine).percent === 100}
+              onShowRecap={readOnly ? undefined : () => setRecapDate(date)}
+            />
+          )}
+          {recapDate === date && !readOnly && (
+            // Re-keyed when the day's outcome changes, so the headline is picked for the new one.
+            <DayRecap
+              key={`${date}:${recapBucket(completion(mine))}`}
+              date={date}
+              tasks={mine}
+              streak={myStreak}
+              partner={partnerId ? { completion: completion(partner), doneForDay: !!partnerDoneAt } : null}
+              partnerName={celebrations.partnerName}
+              onClose={() => setRecapDate(null)}
             />
           )}
           <TaskList
@@ -134,11 +211,13 @@ export function TodayTab({ coupleId, userId, partnerId, today, spaces, people, r
             currentSpaceId={coupleId}
             partnerDoneAt={partnerDoneAt ?? null}
             onAdd={(input, spaceIds) => actOrThrow(() => addTask(spaceIds, userId, input, date))}
-            onToggle={(t: Task) => void act(() => setTaskCompleted(t, t.completed_at === null))}
+            onToggle={toggle}
             onEdit={(t: Task, input: TaskInput, spaceIds: string[]) => actOrThrow(() => saveTask(t, input, spaceIds))}
             onDelete={(t: Task) => void act(() => deleteTask(t))}
             people={people}
             readOnly={readOnly}
+            reactions={reactions.reactions}
+            onReact={reactions.available ? react : undefined}
           />
         </>
       )}

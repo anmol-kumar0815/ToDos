@@ -17,6 +17,12 @@ A private, shared daily to-do app for two people. React + Vite + TypeScript on t
 
 The logic lives in `src/lib/stats.ts` and is covered by `npm test`.
 
+## Cheers
+
+Ticking a task gets a short, human-sounding message in a chat bubble, chosen for the moment: the task's priority, length or backlog age, time of day, how far through the list you are, your streak, and what your partner is up to. The kind of message and the line both rotate, and recently used lines are remembered (in localStorage) so they don't come back soon. Bigger moments get confetti, once each: clearing your list, both of you clearing yours, streak and together-streak milestones, a new personal best, task-count milestones, and a perfect week. Your partner's completions and "done for the day" show up live, with one-tap reactions (🙌 ❤️ 🔥 👏), and "I'm done for today" opens a recap of the day.
+
+The lines live in `src/lib/cheers/lines.ts`; the rules for which one fits live in `src/lib/cheers/compose.ts`. Reactions and the streak/milestone history need `20261223010000_cheers.sql`. Without it the app still cheers, just without reactions, streak counts and milestones.
+
 ## Local setup
 
 1. Create a project at <https://supabase.com/dashboard>.

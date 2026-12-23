@@ -9,6 +9,8 @@ import { getDayDone } from '../features/day/dayService'
  */
 export function useDayDone(userIds: string[], day: string) {
   const [doneAt, setDoneAt] = useState<Map<string, string>>(new Map())
+  // Which day `doneAt` is for: while another day loads, it still holds the previous one.
+  const [loadedDay, setLoadedDay] = useState<string | null>(null)
   const [available, setAvailable] = useState(false)
   const latest = useRef(0)
   // A string key so a new array with the same ids doesn't restart the subscription.
@@ -20,6 +22,7 @@ export function useDayDone(userIds: string[], day: string) {
       const next = await getDayDone(ids.split(','), day)
       if (request !== latest.current) return
       setDoneAt(next)
+      setLoadedDay(day)
       setAvailable(true)
     } catch {
       if (request === latest.current) setAvailable(false)
@@ -55,5 +58,5 @@ export function useDayDone(userIds: string[], day: string) {
     }
   }, [ids, reload])
 
-  return { doneAt, available, reload }
+  return { doneAt, loadedDay, available, reload }
 }

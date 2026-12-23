@@ -1,3 +1,5 @@
+import { Check, Heart } from 'lucide-react'
+import { useState } from 'react'
 import { YOU_AND_PARTNER, type People } from '../lib/people'
 import type { Completion } from '../lib/stats'
 import { Card } from './ui'
@@ -10,6 +12,14 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
 function PersonRing({ label, color, c }: { label: string; color: string; c: Completion }) {
   const percent = c.percent ?? 0
+  const complete = c.percent === 100
+  // A halo the moment the ring closes (not when the page opens on an already-finished day).
+  const [wasComplete, setWasComplete] = useState(complete)
+  const [halo, setHalo] = useState(0)
+  if (complete !== wasComplete) {
+    setWasComplete(complete)
+    setHalo(complete ? halo + 1 : 0)
+  }
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center gap-3">
       <div
@@ -20,7 +30,20 @@ function PersonRing({ label, color, c }: { label: string; color: string; c: Comp
         aria-valuenow={Math.round(percent)}
         className="relative size-32 shrink-0"
       >
-        <svg viewBox="0 0 120 120" className="size-full -rotate-90">
+        {halo > 0 && (
+          <span
+            key={halo}
+            aria-hidden
+            onAnimationEnd={() => setHalo(0)}
+            className="absolute inset-0 animate-halo rounded-full"
+            style={{ boxShadow: `0 0 0 6px ${color}55, 0 0 30px 6px ${color}44` }}
+          />
+        )}
+        <svg
+          viewBox="0 0 120 120"
+          className="size-full -rotate-90 transition-[filter] duration-700"
+          style={complete ? { filter: `drop-shadow(0 0 6px ${color}66)` } : undefined}
+        >
           <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="#e2e8f0" strokeWidth="10" />
           <circle
             cx="60"
@@ -38,6 +61,13 @@ function PersonRing({ label, color, c }: { label: string; color: string; c: Comp
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           {c.percent === null ? (
             <span className="px-4 text-center text-xs text-slate-500">No tasks yet</span>
+          ) : complete ? (
+            <span key="complete" className="animate-pop flex flex-col items-center">
+              <span className="text-3xl font-bold tabular-nums">100%</span>
+              <span className="flex items-center gap-0.5 text-[11px] font-semibold" style={{ color }}>
+                <Check size={11} strokeWidth={3.5} aria-hidden /> all done
+              </span>
+            </span>
           ) : (
             <>
               <span className="text-3xl font-bold tabular-nums">{Math.round(c.percent)}%</span>
@@ -74,10 +104,19 @@ export function ProgressCard({
   partner: Completion
   people?: People
 }) {
+  const both = mine.percent === 100 && partner.percent === 100
   return (
-    <Card className="flex items-start gap-4">
-      <PersonRing label={people.mine} color={YOU} c={mine} />
-      <PersonRing label={people.partner} color={PARTNER} c={partner} />
+    <Card>
+      {both && (
+        <p className="animate-pop mb-4 flex items-center justify-center gap-1.5 rounded-full bg-linear-to-r from-[#2a78d6]/10 via-rose-500/10 to-[#eb6834]/10 px-3 py-1.5 text-sm font-semibold text-slate-700">
+          <Heart size={14} aria-hidden className="fill-rose-400 text-rose-500" />
+          Both lists clear
+        </p>
+      )}
+      <div className="flex items-start gap-4">
+        <PersonRing label={people.mine} color={YOU} c={mine} />
+        <PersonRing label={people.partner} color={PARTNER} c={partner} />
+      </div>
     </Card>
   )
 }

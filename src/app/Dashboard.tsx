@@ -1,5 +1,6 @@
 import { ChevronDown, Eye, LogOut, ShieldCheck, Users } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
+import { CheerProvider } from '../components/cheers/CheerProvider'
 import type { SpaceOption } from '../components/TaskForm'
 import { Button, InlineLoading, Logo } from '../components/ui'
 import type { OtherSpace } from '../features/admin/adminService'
@@ -90,7 +91,9 @@ export function Dashboard({ userId, workspaces, workspace, onSelect, onAdded, on
   }
 
   // Full width on phones and tablets; a centered column on desktop, where it would look stretched.
+  // Cheer bubbles live out here so they stay up when you switch tabs.
   return (
+    <CheerProvider>
     <div className="min-h-dvh px-3 pb-12 lg:mx-auto lg:max-w-lg lg:px-4">
       <div className="sticky top-0 z-10 -mx-3 bg-[#f6f7fb]/80 px-3 pb-3 lg:-mx-4 lg:px-4 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
         <header className="mb-3 flex items-center gap-3">
@@ -201,6 +204,7 @@ export function Dashboard({ userId, workspaces, workspace, onSelect, onAdded, on
         )}
       </div>
     </div>
+    </CheerProvider>
   )
 }
 

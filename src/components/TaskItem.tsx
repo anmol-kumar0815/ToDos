@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Clock, History, Link2, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { REACTIONS, type ReactionKey } from '../features/reactions/reactionService'
 import { getTaskSpaces } from '../features/tasks/taskService'
 import { backlogFrom, type DayTask } from '../lib/carryover'
 import { formatDayMonthYear } from '../lib/dates'
@@ -7,6 +8,7 @@ import { errorMessage } from '../lib/errors'
 import { formatDuration } from '../lib/duration'
 import { priorityInfo } from '../lib/priority'
 import type { Task, TaskInput } from '../types'
+import { CheckBurst } from './cheers/CheckBurst'
 import { TaskForm, type SpaceOption } from './TaskForm'
 import { Button } from './ui'
 
@@ -22,6 +24,13 @@ type Props = {
   currentSpaceId: string
   onEdit: (task: Task, input: TaskInput, spaceIds: string[]) => Promise<void>
   onDelete: (task: Task) => void
+  /** The owner's color, for the little celebration when it gets ticked. */
+  accent: string
+  /** Reactions the other person left on this task, e.g. 🙌 from Partner. */
+  reactionBadges?: { emoji: string; from: string }[]
+  /** Set on the other person's tasks when you can react: your current reaction and how to change it. */
+  myReaction?: ReactionKey | null
+  onReact?: (key: ReactionKey | null) => void
 }
 
 export function TaskItem({
@@ -36,9 +45,20 @@ export function TaskItem({
   onToggle,
   onEdit,
   onDelete,
+  accent,
+  reactionBadges = [],
+  myReaction = null,
+  onReact,
 }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const done = task.completed_at !== null
+  // Celebrate the moment it flips to done (by you, or live from the other person), not on load.
+  const [wasDone, setWasDone] = useState(done)
+  const [celebration, setCelebration] = useState(0)
+  if (done !== wasDone) {
+    setWasDone(done)
+    setCelebration(done ? celebration + 1 : 0)
+  }
   const linked = task.link_id !== null
   const backlog = backlogFrom(task)
   // An earlier day's view of a task that was carried over: shown for the record, read-only.
@@ -65,8 +85,17 @@ export function TaskItem({
   return (
     <li
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
-      className={`group animate-fade-up flex items-start gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-slate-900/[0.03] ${moved ? 'opacity-60' : ''}`}
+      className={`group animate-fade-up relative flex items-start gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-slate-900/[0.03] ${moved ? 'opacity-60' : ''}`}
     >
+      {celebration > 0 && (
+        <span
+          key={celebration}
+          aria-hidden
+          onAnimationEnd={() => setCelebration(0)}
+          className="pointer-events-none absolute inset-0 animate-row-glow rounded-2xl"
+          style={{ background: `radial-gradient(circle at 20px 50%, ${accent}2e, transparent 75%)` }}
+        />
+      )}
       <label className={`relative mt-0.5 flex shrink-0 ${editable ? 'cursor-pointer' : 'cursor-default'}`}>
         <input
           type="checkbox"
@@ -82,17 +111,31 @@ export function TaskItem({
         >
           <Check size={14} strokeWidth={3.5} className={done ? 'animate-pop' : ''} />
         </span>
+        {celebration > 0 && (
+          <CheckBurst
+            key={celebration}
+            color={accent}
+            power={task.priority === 1 ? 'big' : task.priority === 2 ? 'medium' : 'small'}
+          />
+        )}
       </label>
 
       <div className="min-w-0 flex-1">
-        <p
-          className={`break-words transition-colors duration-300 ${
-            done ? 'text-slate-400 line-through decoration-slate-300' : 'text-slate-800'
-          }`}
-        >
-          {task.title}
+        <p className={`break-words transition-colors duration-300 ${done ? 'text-slate-400' : 'text-slate-800'}`}>
+          {/* The strike draws across when ticked instead of just appearing. */}
+          <span
+            className="bg-no-repeat transition-[background-size] duration-500 ease-out [-webkit-box-decoration-break:clone] [box-decoration-break:clone]"
+            style={{
+              backgroundImage: 'linear-gradient(#cbd5e1, #cbd5e1)',
+              backgroundPosition: '0 58%',
+              backgroundSize: done ? '100% 1.5px' : '0% 1.5px',
+            }}
+          >
+            {task.title}
+          </span>
+          {done && <span className="sr-only"> (done)</span>}
         </p>
-        {(priority || task.duration_minutes || linked || backlog || moved) && (
+        {(priority || task.duration_minutes || linked || backlog || moved || reactionBadges.length > 0) && (
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {priority && (
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${priority.badge}`}>
@@ -126,6 +169,42 @@ export function TaskItem({
                 {formatDuration(task.duration_minutes)}
               </span>
             )}
+            {reactionBadges.map((r) => (
+              <span
+                key={`${r.from}:${r.emoji}`}
+                className="animate-pop inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200"
+              >
+                <span aria-hidden>{r.emoji}</span>
+                <span className="sr-only">{REACTIONS.find((x) => x.emoji === r.emoji)?.label}</span>
+                from {r.from}
+              </span>
+            ))}
+          </div>
+        )}
+        {onReact && done && !moved && (
+          <div role="group" aria-label={`React to "${task.title}"`} className="mt-1.5 flex items-center gap-1">
+            {REACTIONS.map((r) => {
+              const active = myReaction === r.key
+              return (
+                <button
+                  key={r.key}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={r.label}
+                  title={active ? `${r.label} (tap to take back)` : r.label}
+                  onClick={() => onReact(active ? null : r.key)}
+                  className={`rounded-full px-1.5 py-0.5 text-sm leading-tight transition active:scale-90 ${
+                    active
+                      ? 'animate-pop bg-amber-50 ring-1 ring-amber-200'
+                      : myReaction
+                        ? 'opacity-30 grayscale hover:opacity-100 hover:grayscale-0'
+                        : 'opacity-55 grayscale-[0.4] hover:scale-110 hover:opacity-100 hover:grayscale-0'
+                  }`}
+                >
+                  {r.emoji}
+                </button>
+              )
+            })}
           </div>
         )}
         {task.notes && (

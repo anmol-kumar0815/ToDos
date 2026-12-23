@@ -1,5 +1,6 @@
 import { ArrowUpDown, ChevronDown, Moon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { reactionInfo, type Reaction, type ReactionKey } from '../features/reactions/reactionService'
 import type { DayTask } from '../lib/carryover'
 import { tasksTitle, YOU_AND_PARTNER, type People } from '../lib/people'
 import { SORT_OPTIONS, sortTasks, type SortKey } from '../lib/sort'
@@ -24,6 +25,10 @@ type Props = {
   people?: People
   /** Someone else's space: nothing can be added, completed, edited or deleted. */
   readOnly?: boolean
+  /** Reactions on the shown tasks. */
+  reactions?: Reaction[]
+  /** Reacting to the other person's finished tasks; left out when it isn't available. */
+  onReact?: (task: Task, key: ReactionKey | null) => void
 }
 
 const SORT_STORAGE_KEY = 'todos:sort'
@@ -101,6 +106,8 @@ export function TaskList({
   onDelete,
   people = YOU_AND_PARTNER,
   readOnly = false,
+  reactions = [],
+  onReact,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [sort, setSort] = useState<SortKey>(loadSort)
@@ -125,6 +132,19 @@ export function TaskList({
     onStartEdit: (task: Task) => setEditingId(task.id),
     onStopEdit: () => setEditingId(null),
   }
+  /** Reactions someone other than the owner left on a task, as "🙌 from Partner". */
+  const badges = (task: Task) =>
+    reactions
+      .filter((r) => r.task_id === task.id && r.user_id !== task.user_id)
+      // In your own space your reactions show as the buttons, not as badges.
+      .filter((r) => readOnly || r.user_id !== userId)
+      .map((r) => ({
+        emoji: reactionInfo(r.emoji).emoji,
+        from: r.user_id === userId ? people.mine : people.partner,
+      }))
+  const myReaction = (task: Task) =>
+    reactions.find((r) => r.task_id === task.id && r.user_id === userId)?.emoji ?? null
+
   // Checked against the live list so a task deleted elsewhere can't leave the add form hidden.
   const isEditing = mine.some((t) => t.id === editingId)
 
@@ -151,6 +171,8 @@ export function TaskList({
                 index={i}
                 editable={!readOnly && t.movedTo === null}
                 editing={t.id === editingId}
+                accent={YOU}
+                reactionBadges={badges(t)}
                 {...handlers}
               />
             ))}
@@ -182,7 +204,18 @@ export function TaskList({
         ) : (
           <ul>
             {partner.map((t, i) => (
-              <TaskItem key={t.id} task={t} index={i} editable={false} editing={false} {...handlers} />
+              <TaskItem
+                key={t.id}
+                task={t}
+                index={i}
+                editable={false}
+                editing={false}
+                accent={PARTNER}
+                reactionBadges={badges(t)}
+                myReaction={myReaction(t)}
+                onReact={!readOnly && onReact ? (key) => onReact(t, key) : undefined}
+                {...handlers}
+              />
             ))}
           </ul>
         )}
